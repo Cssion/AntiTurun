@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14213D">
+  <title>Antiturun – kalkulator integral dengan langkah</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- MathJax: konfigurasi harus ada SEBELUM script MathJax dimuat -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }
+    };
+  </script>
+  <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+
+  <style>
+    /* ---------- Token warna: buku tulis berpetak ---------- */
+    :root {
+      --kertas: #F4F5EF;
+      --tinta: #14213D;
+      --pensil: #2B59C3;
+      --pensil-gelap: #1F44A0;
+      --stabilo: #FFE45E;
+      --koreksi: #C8372D;
+      --centang: #1F7A4D;
+      --garis: #D5D9E3;
+      --abu: #5B6478;
+    }
+    [v-cloak] { display: none; }
+
+    body {
+      color: var(--tinta);
+      background-color: var(--kertas);
+      background-image:
+        linear-gradient(rgba(43, 89, 195, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(43, 89, 195, .07) 1px, transparent 1px);
+      background-size: 24px 24px;
+      min-height: 100vh;
+    }
+
+    /* ---------- Header ---------- */
+    .bar-atas { background: var(--tinta); color: #fff; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: var(--stabilo); color: var(--tinta);
+      display: grid; place-items: center;
+      font: italic 700 1.7rem/1 Georgia, 'Times New Roman', serif;
+    }
+    .nama-app { font: italic 700 1.55rem/1 Georgia, 'Times New Roman', serif; letter-spacing: .01em; }
+    .tagline { color: #B9C2DA; font-size: .9rem; }
+
+    /* ---------- Lembar (panel) ---------- */
+    .lembar {
+      background: #fff;
+      border: 1.5px solid var(--tinta);
+      border-radius: 14px;
+      box-shadow: 4px 4px 0 rgba(20, 33, 61, .14);
+    }
+    .lembar-judul { font-weight: 700; font-size: 1.05rem; margin: 0; }
+    .sticky-lg { position: sticky; top: 1rem; }
+    @media (max-width: 991.98px) { .sticky-lg { position: static; } }
+
+    /* ---------- Pilihan jenis ---------- */
+    .jenis {
+      width: 100%; text-align: left; cursor: pointer;
+      background: #fff; color: var(--tinta);
+      border: 1.5px solid var(--garis); border-radius: 10px;
+      padding: .6rem .75rem; line-height: 1.25;
+      transition: border-color .15s, background-color .15s;
+    }
+    .jenis:hover { border-color: var(--pensil); }
+    .jenis .rumus { font-family: Georgia, 'Times New Roman', serif; font-size: 1.05rem; }
+    .jenis .nama { font-size: .82rem; color: var(--abu); }
+    .jenis.aktif { border-color: var(--pensil); background: #EEF3FD; box-shadow: inset 0 0 0 1px var(--pensil); }
+    .jenis.aktif .nama { color: var(--pensil-gelap); }
+
+    /* ---------- Isian di dalam rumus ---------- */
+    .persamaan {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: .3rem; padding: 1.4rem .5rem 1rem;
+      background: #FAFBFD; border: 1.5px dashed var(--garis); border-radius: 10px;
+      font-family: Georgia, 'Times New Roman', serif; font-size: 1.6rem;
+    }
+    .integral-tanda { font-size: 3rem; line-height: 1; margin-right: .2rem; }
+    .celah {
+      width: 3.6rem; text-align: center;
+      font: 600 1.1rem/1.6 system-ui, sans-serif; color: var(--pensil-gelap);
+      border: 0; border-bottom: 2px solid var(--pensil); border-radius: 4px 4px 0 0;
+      background: #EEF3FD; padding: .1rem .2rem;
+    }
+    .celah::placeholder { color: #9AAAD0; font-weight: 400; }
+    .celah-lebar { width: 9.5rem; }
+    .celah-pangkat { width: 2.8rem; font-size: .95rem; transform: translateY(-1.15rem); }
+    .celah:focus, .jenis:focus-visible, .tab:focus-visible, .btn:focus-visible, .chip:focus-visible {
+      outline: 3px solid rgba(43, 89, 195, .45); outline-offset: 2px;
+    }
+    .batas-input { width: 5rem; text-align: center; }
+    .petunjuk { font-size: .85rem; color: var(--abu); }
+    .pratinjau { min-height: 2.2rem; text-align: center; color: var(--abu); font-size: .95rem; }
+    .peringatan {
+      font-size: .88rem; color: #8A4B00; background: #FFF4D6;
+      border-left: 4px solid #E0A100; border-radius: 6px; padding: .5rem .75rem;
+    }
+
+    .btn-hitung {
+      background: var(--pensil); border-color: var(--pensil-gelap); color: #fff;
+      font-weight: 700; padding: .7rem 1rem; border-radius: 10px;
+    }
+    .btn-hitung:hover:not(:disabled) { background: var(--pensil-gelap); color: #fff; }
+
+    /* ---------- Riwayat ---------- */
+    .riwayat-item {
+      display: block; width: 100%; text-align: left; background: none; border: 0;
+      padding: .45rem .5rem; border-radius: 8px; color: var(--tinta);
+      font-family: Georgia, 'Times New Roman', serif; font-size: .95rem;
+    }
+    .riwayat-item:hover { background: #EEF3FD; }
+
+    /* ---------- Hasil ---------- */
+    .hasil-kepala { border-bottom: 1.5px solid var(--garis); padding: 1.1rem 1.25rem; }
+    .soal-kecil { color: var(--abu); font-size: 1.05rem; overflow-x: auto; }
+    .jawaban-label { font-size: .9rem; color: var(--abu); margin-bottom: .2rem; }
+    .stabilo {
+      display: inline-block; padding: 0 .5rem; font-size: 1.35rem; max-width: 100%; overflow-x: auto;
+      background: linear-gradient(transparent 52%, var(--stabilo) 52%);
+    }
+    .lencana { font-size: .8rem; font-weight: 600; padding: .25rem .6rem; border-radius: 999px; }
+    .lencana-ok { background: #DDF3E7; color: var(--centang); }
+    .lencana-gagal { background: #FBE0DD; color: var(--koreksi); }
+    .lencana-netral { background: #E7EAF2; color: var(--abu); }
+
+    .tabs { display: flex; gap: .25rem; padding: .6rem 1.25rem 0; border-bottom: 1.5px solid var(--garis); }
+    .tab {
+      background: none; border: 0; padding: .55rem 1rem; font-weight: 600; color: var(--abu);
+      border-bottom: 3px solid transparent; margin-bottom: -1.5px;
+    }
+    .tab.aktif { color: var(--pensil-gelap); border-bottom-color: var(--pensil); }
+
+    /* Garis margin merah ala buku tulis */
+    .isi-hasil { position: relative; padding: 1.25rem 1.25rem 1.25rem 2.6rem; }
+    .isi-hasil::before {
+      content: ""; position: absolute; left: 1.7rem; top: 0; bottom: 0;
+      border-left: 2px solid rgba(200, 55, 45, .35);
+    }
+
+    /* Langkah: urutan nyata, jadi memakai penomoran */
+    .langkah { list-style: none; margin: 0; padding: 0; }
+    .langkah li { position: relative; padding: 0 0 1.25rem 1.9rem; }
+    .langkah .nomor {
+      position: absolute; left: -.95rem; top: 0; width: 1.9rem; height: 1.9rem;
+      border-radius: 50%; display: grid; place-items: center;
+      background: var(--tinta); color: #fff; font-size: .85rem; font-weight: 700;
+    }
+    .langkah .judul-langkah { font-weight: 700; }
+    .langkah .rumus-langkah { overflow-x: auto; max-width: 100%; }
+    .langkah .catatan { color: var(--abu); font-size: .88rem; }
+
+    .tabel-cek th { font-weight: 600; color: var(--abu); font-size: .85rem; }
+
+    /* ---------- Keadaan kosong & galat ---------- */
+    .kosong { padding: 2rem 1.5rem; text-align: center; }
+    .kosong .besar { font: italic 700 4.5rem/1 Georgia, 'Times New Roman', serif; color: var(--pensil); }
+    .chip {
+      display: inline-block; margin: .2rem; padding: .45rem .8rem; cursor: pointer;
+      background: #fff; border: 1.5px solid var(--garis); border-radius: 999px;
+      font-family: Georgia, 'Times New Roman', serif; color: var(--tinta);
+    }
+    .chip:hover { border-color: var(--pensil); background: #EEF3FD; }
+    .galat { border-left: 6px solid var(--koreksi); padding: 1rem 1.25rem; }
+    .galat .judul { font-weight: 700; color: var(--koreksi); }
+
+    .menghitung { opacity: .55; transition: opacity .2s; pointer-events: none; }
+    footer { color: var(--abu); font-size: .85rem; }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+  </style>
+
+  <!-- Vue 3 -->
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="bar-atas py-3">
+    <div class="container d-flex align-items-center gap-3">
+      <div class="logo" aria-hidden="true">∫</div>
+      <div>
+        <div class="nama-app">Antiturun</div>
+        <div class="tagline">Selesaikan integral, lengkap dengan langkah dan pengecekannya.</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container py-4">
+    <div class="row g-4">
+
+      <!-- ===================== LEMBAR SOAL ===================== -->
+      <div class="col-lg-5">
+        <div class="sticky-lg">
+          <div class="lembar p-3 p-md-4 mb-3" @keydown.enter="hitung">
+
+            <h2 class="lembar-judul mb-3">1. Pilih jenis integral</h2>
+            <div class="row g-2 mb-4">
+              <div class="col-6" v-for="j in jenisList" :key="j.id">
+                <button type="button" class="jenis" :class="{ aktif: form.jenis === j.id }"
+                        :aria-pressed="form.jenis === j.id" @click="pilihJenis(j.id)">
+                  <div class="rumus">[[ j.rumus ]]</div>
+                  <div class="nama">[[ j.nama ]]</div>
+                </button>
+              </div>
+            </div>
+
+            <h2 class="lembar-judul mb-2">2. Isi soalnya</h2>
+
+            <!-- Integral dasar: satu isian koefisien -->
+            <div v-if="form.jenis === 'dasar'">
+              <div class="persamaan">
+                <span class="integral-tanda">∫</span>
+                <span>(</span>
+                <input class="celah celah-lebar" v-model="form.koefisien" placeholder="3,-2,0"
+                       aria-label="Koefisien polinomial" autocomplete="off">
+                <span>)</span>
+                <span class="ms-1">dx</span>
+              </div>
+              <div class="pratinjau mt-2">
+                <span v-if="pratinjauDasar" v-html="satu(pratinjauDasar)"></span>
+                <span v-else>Tulis angka dipisah koma, misalnya 3,-2,0</span>
+              </div>
+              <div class="petunjuk">Urutkan dari pangkat tertinggi. <code>3,-2,0</code> berarti 3x² − 2x.</div>
+            </div>
+
+            <!-- Substitusi & parsial: isian a, b, n langsung di dalam rumus -->
+            <div v-else>
+              <div class="persamaan">
+                <span class="integral-tanda">∫</span>
+                <span v-if="form.jenis !== 'substitusi_linear'">x</span>
+                <span>(</span>
+                <input class="celah" v-model="form.a" placeholder="a" aria-label="Nilai a"
+                       inputmode="decimal" autocomplete="off">
+                <span>x<sup v-if="form.jenis === 'substitusi_kuadrat'">2</sup></span>
+                <span>+</span>
+                <input class="celah" v-model="form.b" placeholder="b" aria-label="Nilai b"
+                       inputmode="decimal" autocomplete="off">
+                <span>)</span>
+                <input class="celah celah-pangkat" v-model="form.n" placeholder="n"
+                       aria-label="Pangkat n" inputmode="numeric" autocomplete="off">
+                <span class="ms-1">dx</span>
+              </div>
+              <div class="petunjuk mt-2">Isi a, b, dan n. a dan b boleh negatif atau pecahan (1/2); n harus bilangan bulat.</div>
+            </div>
+
+            <div v-if="peringatan" class="peringatan mt-3">[[ peringatan ]]</div>
+
+            <!-- Batas integral -->
+            <div class="form-check form-switch mt-4 mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" id="saklar-tentu" v-model="tentu">
+              <label class="form-check-label" for="saklar-tentu">Hitung dengan batas (integral tentu)</label>
+            </div>
+            <div v-if="tentu" class="d-flex align-items-center gap-2 mb-2">
+              <span>dari x =</span>
+              <input class="form-control batas-input" v-model="form.batas_bawah" placeholder="0"
+                     aria-label="Batas bawah" inputmode="decimal" autocomplete="off">
+              <span>sampai x =</span>
+              <input class="form-control batas-input" v-model="form.batas_atas" placeholder="1"
+                     aria-label="Batas atas" inputmode="decimal" autocomplete="off">
+            </div>
+            <div v-else class="petunjuk mb-2">Dimatikan: hasilnya berupa fungsi dengan konstanta C.</div>
+
+            <button class="btn btn-hitung w-100 mt-3" @click="hitung" :disabled="loading">
+              <span v-if="loading" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              [[ loading ? 'Menghitung…' : 'Hitung integral' ]]
+            </button>
+          </div>
+
+          <!-- Riwayat -->
+          <div class="lembar p-3" v-if="riwayat.length">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <h2 class="lembar-judul">Terakhir dikerjakan</h2>
+              <button class="btn btn-sm btn-link text-decoration-none" @click="hapusRiwayat">Hapus</button>
+            </div>
+            <button v-for="r in riwayat" :key="r.label" class="riwayat-item" @click="buka(r)">[[ r.label ]]</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================== LEMBAR JAWABAN ===================== -->
+      <div class="col-lg-7" ref="area">
+
+        <!-- Galat: input ditolak -->
+        <div v-if="error" class="lembar galat mb-3" role="alert">
+          <div class="judul">Soal ini belum bisa dihitung</div>
+          <div class="mt-1">[[ error ]]</div>
+          <div class="petunjuk mt-2">Ubah isian di sebelah kiri, lalu tekan Hitung integral lagi.</div>
+        </div>
+
+        <!-- Hasil -->
+        <div v-if="hasil" class="lembar" :class="{ menghitung: loading }" ref="hasil">
+          <div class="hasil-kepala">
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+              <span class="lencana lencana-netral">[[ hasil.jenis_label ]]</span>
+              <span class="lencana lencana-netral">[[ hasil.tentu ? 'Integral tentu' : 'Integral tak tentu' ]]</span>
+              <span class="lencana" :class="hasil.verifikasi_ok ? 'lencana-ok' : 'lencana-gagal'">
+                [[ hasil.verifikasi_ok ? '✓ Hasil terverifikasi' : '✗ Verifikasi gagal' ]]
+              </span>
+            </div>
+            <div class="soal-kecil" v-html="satu(hasil.soal_latex)"></div>
+            <div class="jawaban-label mt-2">Jawaban</div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div class="stabilo" v-html="satu('\\displaystyle ' + hasil.hasil_latex)"></div>
+              <button class="btn btn-sm btn-outline-secondary ms-auto" @click="salin">
+                [[ tersalin ? 'Tersalin' : 'Salin LaTeX' ]]
+              </button>
+            </div>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button class="tab" :class="{ aktif: tab === 'langkah' }" role="tab"
+                    :aria-selected="tab === 'langkah'" @click="tab = 'langkah'">
+              Langkah ([[ hasil.langkah.length ]])
+            </button>
+            <button class="tab" :class="{ aktif: tab === 'cek' }" role="tab"
+                    :aria-selected="tab === 'cek'" @click="tab = 'cek'">Cek hasil</button>
+          </div>
+
+          <div class="isi-hasil">
+            <!-- Tab langkah -->
+            <ol v-if="tab === 'langkah'" class="langkah">
+              <li v-for="(l, i) in hasil.langkah" :key="i">
+                <span class="nomor">[[ i + 1 ]]</span>
+                <div class="judul-langkah">[[ l.judul ]]</div>
+                <div class="rumus-langkah" v-html="blok(l.latex)"></div>
+                <div v-if="l.catatan" class="catatan">[[ l.catatan ]]</div>
+              </li>
+            </ol>
+
+            <!-- Tab verifikasi -->
+            <div v-else>
+              <p class="mb-3">
+                Cara mengeceknya: turunkan hasil F(x), lalu bandingkan dengan soal aslinya f(x).
+                Jika sama di x = 0, 1, dan 2, hasilnya benar.
+              </p>
+              <div class="table-responsive">
+                <table class="table table-sm tabel-cek text-center align-middle mb-0">
+                  <thead>
+                    <tr><th>x</th><th>F′(x)</th><th>f(x)</th><th>Selisih</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="b in hasil.verifikasi" :key="b.x">
+                      <td>[[ b.x ]]</td>
+                      <td v-html="satu(b.turunan)"></td>
+                      <td v-html="satu(b.integran)"></td>
+                      <td v-html="b.selisih === '-' ? '–' : satu(b.selisih)"></td>
+                      <td>
+                        <span class="lencana"
+                              :class="b.status === 'cocok' ? 'lencana-ok' : (b.status === 'tidak cocok' ? 'lencana-gagal' : 'lencana-netral')">
+                          [[ b.status ]]
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Keadaan kosong: ajakan untuk mulai -->
+        <div v-if="!hasil && !error" class="lembar kosong">
+          <div class="besar" aria-hidden="true">∫</div>
+          <h2 class="h4 mt-2">Mulai dari satu soal</h2>
+          <p class="text-secondary mx-auto" style="max-width: 30rem;">
+            Pilih jenis integral di sebelah kiri, isi angkanya, lalu tekan Hitung integral.
+            Atau coba salah satu contoh ini:
+          </p>
+          <div>
+            <button v-for="c in contoh" :key="c.label" class="chip" @click="pakaiContoh(c)">[[ c.label ]]</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="container pb-4">Dihitung dengan SymPy. Untuk soal ujian, tetap cocokkan dengan jawaban di buku.</footer>
+</div>
+
+<script>
+  const { createApp, nextTick } = Vue;
+
+  /* ---------- Fungsi bantu tampilan rumus ---------- */
+  const SUP = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻' };
+  const sup = (s) => String(s).split('').map(c => SUP[c] || c).join('');
+
+  // Teks angka -> nilai desimal (null jika bukan angka). Mendukung pecahan 1/2.
+  function nilaiAngka(t) {
+    const m = String(t).trim().match(/^(-?\d+(?:[.,]\d+)?)(?:\/(\d+))?$/);
+    if (!m) return null;
+    const d = m[2] ? parseInt(m[2], 10) : 1;
+    return d === 0 ? null : parseFloat(m[1].replace(',', '.')) / d;
+  }
+  // Pecahan p/q jadi \frac{p}{q} untuk LaTeX
+  function tulisAngka(t, L) {
+    const m = String(t).trim().match(/^(\d+(?:[.,]\d+)?)\/(\d+)$/);
+    return (m && L) ? '\\frac{' + m[1] + '}{' + m[2] + '}' : String(t).trim();
+  }
+  // "3,-2,0" -> "3x^{2} - 2x" (L = true untuk LaTeX, false untuk teks biasa)
+  function polinom(teks, L) {
+    const bagian = String(teks).split(',').map(s => s.trim());
+    if (bagian.some(s => s === '' || nilaiAngka(s) === null)) return null;
+    const d = bagian.length - 1, suku = [];
+    bagian.forEach((c, i) => {
+      const v = nilaiAngka(c);
+      if (v === 0) return;
+      const p = d - i, mag = c.replace(/^-/, '');
+      const xx = p === 0 ? '' : (p === 1 ? 'x' : (L ? 'x^{' + p + '}' : 'x' + sup(p)));
+      const koef = (mag === '1' && p > 0) ? '' : tulisAngka(mag, L);
+      suku.push({ neg: v < 0, isi: koef + xx });
+    });
+    if (!suku.length) return null;
+    return suku.map((t, i) => i === 0 ? (t.neg ? '-' : '') + t.isi
+                                      : (t.neg ? ' - ' : ' + ') + t.isi).join('');
+  }
+  // Koefisien di depan variabel: 1x -> x, -1x -> -x
+  function koefVar(a, v, L) {
+    const t = String(a).trim();
+    if (t === '') return 'a' + v;
+    if (t === '1') return v;
+    if (t === '-1') return '-' + v;
+    return tulisAngka(t, L) + v;
+  }
+  function konstan(b, L) {
+    const t = String(b).trim();
+    if (t === '0') return '';
+    if (t === '') return '+b';
+    return t.startsWith('-') ? tulisAngka(t, L) : '+' + tulisAngka(t, L);
+  }
+  // Bentuk integran dari isian form (untuk pratinjau & riwayat)
+  function integran(f, L) {
+    if (f.jenis === 'dasar') return '(' + (polinom(f.koefisien, L) || '…') + ')';
+    const x2 = L ? 'x^{2}' : 'x²';
+    const dalam = (f.jenis === 'substitusi_kuadrat' ? koefVar(f.a, x2, L) : koefVar(f.a, 'x', L)) + konstan(f.b, L);
+    const n = String(f.n).trim() || 'n';
+    const kurung = L ? '(' + dalam + ')^{' + n + '}' : '(' + dalam + ')' + sup(n);
+    return (f.jenis === 'substitusi_linear' ? '' : 'x') + kurung;
+  }
+  function ringkas(f, tentu) {
+    const batas = tentu ? ' [' + f.batas_bawah + ', ' + f.batas_atas + ']' : '';
+    return '∫ ' + integran(f, false) + ' dx' + batas;
+  }
+
+  /* ---------- Data tetap ---------- */
+  const DEFAULT = {
+    dasar:              { koefisien: '3,-2,0' },
+    substitusi_linear:  { a: '2', b: '3', n: '5' },
+    substitusi_kuadrat: { a: '1', b: '1', n: '3' },
+    parsial:            { a: '1', b: '1', n: '2' }
+  };
+  const KUNCI_RIWAYAT = 'antiturun.riwayat';
+
+  createApp({
+    // Delimiter diganti agar tidak bentrok dengan sintaks kurung kurawal ganda milik Jinja2 (Flask)
+    delimiters: ['[[', ']]'],
+
+    data() {
+      return {
+        form: { jenis: 'dasar', koefisien: '3,-2,0', a: '2', b: '3', n: '5', batas_bawah: '0', batas_atas: '1' },
+        tentu: false,
+        hasil: null,
+        error: '',
+        loading: false,
+        tab: 'langkah',
+        tersalin: false,
+        riwayat: [],
+        jenisList: [
+          { id: 'dasar',              rumus: '∫ xᵏ dx',        nama: 'Integral dasar' },
+          { id: 'substitusi_linear',  rumus: '∫ (ax+b)ⁿ dx',   nama: 'Substitusi linear' },
+          { id: 'substitusi_kuadrat', rumus: '∫ x(ax²+b)ⁿ dx', nama: 'Substitusi kuadrat' },
+          { id: 'parsial',            rumus: '∫ x(ax+b)ⁿ dx',  nama: 'Integral parsial' }
+        ],
+        // Contoh soal: tiap contoh langsung dihitung saat diklik
+        contoh: [
+          { label: '∫ (3x² − 2x) dx',        jenis: 'dasar', koefisien: '3,-2,0' },
+          { label: '∫₀¹ (2x+3)⁵ dx',         jenis: 'substitusi_linear', a: '2', b: '3', n: '5', tentu: true, batas_bawah: '0', batas_atas: '1' },
+          { label: '∫ x(x²+1)³ dx',          jenis: 'substitusi_kuadrat', a: '1', b: '1', n: '3' },
+          { label: '∫₀¹ x(x+1)² dx',         jenis: 'parsial', a: '1', b: '1', n: '2', tentu: true, batas_bawah: '0', batas_atas: '1' },
+          { label: '∫₂⁰ x dx (batas terbalik)', jenis: 'dasar', koefisien: '1,0', tentu: true, batas_bawah: '2', batas_atas: '0' },
+          { label: '(2x+3)⁻¹ — contoh yang ditolak', jenis: 'substitusi_linear', a: '2', b: '3', n: '-1' }
+        ]
+      };
+    },
+
+    computed: {
+      // Pratinjau polinom untuk integral dasar
+      pratinjauDasar() {
+        const p = polinom(this.form.koefisien, true);
+        return p ? '\\int (' + p + ')\\,dx' : '';
+      },
+      // Peringatan dini sebelum tombol ditekan (server tetap memeriksa ulang)
+      peringatan() {
+        const f = this.form, n = String(f.n).trim();
+        if (f.jenis !== 'dasar') {
+          if (String(f.a).trim() === '0') return 'Nilai a tidak boleh 0.';
+          if (f.jenis === 'parsial' && (n === '-1' || n === '-2'))
+            return 'Pangkat n = −1 atau −2 menghasilkan logaritma, belum didukung untuk integral parsial.';
+          if (f.jenis !== 'parsial' && n === '-1')
+            return 'Pangkat n = −1 menghasilkan logaritma (ln), belum didukung untuk substitusi.';
+        }
+        if (this.tentu && (!String(f.batas_bawah).trim() || !String(f.batas_atas).trim()))
+          return 'Isi kedua batas, atau matikan saklar integral tentu.';
+        return '';
+      }
+    },
+
+    watch: {
+      tab() { this.rumus(); },
+      hasil() { this.rumus(); },
+      pratinjauDasar() { this.rumus(); }
+    },
+
+    mounted() {
+      try { this.riwayat = JSON.parse(localStorage.getItem(KUNCI_RIWAYAT) || '[]'); }
+      catch (e) { this.riwayat = []; }
+    },
+
+    methods: {
+      // Bungkus LaTeX untuk tampilan blok / satu baris MathJax
+      blok(tex) { return '\\[' + tex + '\\]'; },
+      satu(tex) { return '\\(' + tex + '\\)'; },
+
+      // Render ulang rumus setelah DOM diperbarui
+      rumus() {
+        nextTick(() => { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise(); });
+      },
+
+      // Ganti jenis: isi otomatis dengan nilai contoh agar langsung siap dihitung
+      pilihJenis(id) {
+        this.form = Object.assign({}, this.form, { jenis: id }, DEFAULT[id]);
+        this.error = '';
+      },
+
+      pakaiContoh(c) {
+        const { label, tentu, ...isi } = c;
+        this.form = Object.assign({ koefisien: '', a: '', b: '', n: '', batas_bawah: '0', batas_atas: '1' }, isi);
+        this.tentu = !!tentu;
+        this.hitung();
+      },
+
+      buka(r) {
+        this.form = Object.assign({}, r.form);
+        this.tentu = r.tentu;
+        this.hitung();
+      },
+
+      async hitung() {
+        if (this.loading) return;
+        this.loading = true;
+        this.error = '';
+        // Batas hanya dikirim bila saklar integral tentu aktif
+        const kirim = Object.assign({}, this.form);
+        if (!this.tentu) { kirim.batas_bawah = ''; kirim.batas_atas = ''; }
+        try {
+          const res = await fetch('/api/hitung', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(kirim)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            this.error = data.error;
+            this.hasil = null;
+          } else {
+            this.hasil = data;
+            this.tab = 'langkah';
+            this.simpanRiwayat();
+            // Di layar kecil, geser ke hasil agar langsung terlihat
+            nextTick(() => {
+              if (window.innerWidth < 992 && this.$refs.hasil) this.$refs.hasil.scrollIntoView({ behavior: 'smooth' });
+            });
+          }
+        } catch (e) {
+          this.error = 'Tidak dapat menghubungi server. Pastikan aplikasi masih berjalan.';
+        }
+        this.loading = false;
+      },
+
+      /* ---------- Riwayat (disimpan di browser) ---------- */
+      simpanRiwayat() {
+        const label = ringkas(this.form, this.tentu);
+        const item = { label, form: Object.assign({}, this.form), tentu: this.tentu };
+        this.riwayat = [item].concat(this.riwayat.filter(r => r.label !== label)).slice(0, 6);
+        try { localStorage.setItem(KUNCI_RIWAYAT, JSON.stringify(this.riwayat)); } catch (e) { /* abaikan */ }
+      },
+      hapusRiwayat() {
+        this.riwayat = [];
+        try { localStorage.removeItem(KUNCI_RIWAYAT); } catch (e) { /* abaikan */ }
+      },
+
+      async salin() {
+        try {
+          await navigator.clipboard.writeText(this.hasil.hasil_latex);
+          this.tersalin = true;
+          setTimeout(() => { this.tersalin = false; }, 1800);
+        } catch (e) { /* clipboard tidak tersedia */ }
+      }
+    }
+  }).mount('#app');
+</script>
+</body>
+</html>
