@@ -29,8 +29,8 @@ Cek dengan `uv --version`.
 ### 2. Ambil kode dan pasang dependensi
 
 ```bash
-git clone <url-repositori-ini>
-cd <nama-folder-hasil-clone>
+git clone https://github.com/Cssion/AntiTurun.git
+cd AntiTurun
 uv sync
 ```
 
