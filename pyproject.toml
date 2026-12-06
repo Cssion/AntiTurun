@@ -1,0 +1,14 @@
+[project]
+name = "antiturun"
+version = "0.1.0"
+description = "Kalkulator integral dengan langkah penyelesaian dan verifikasi (Flask + SymPy + Vue)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "flask",
+    "sympy",
+]
+
+[tool.uv]
+# Ini aplikasi, bukan library: tidak perlu dibangun/dipasang sebagai paket.
+package = false
