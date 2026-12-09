@@ -29,8 +29,8 @@ Cek dengan `uv --version`.
 ### 2. Ambil kode dan pasang dependensi
 
 ```bash
-git clone https://github.com/Cssion/AntiTurun.git
-cd AntiTurun
+git clone <url-repositori-ini>
+cd <nama-folder-hasil-clone>
 uv sync
 ```
 
@@ -62,6 +62,9 @@ uv run python -m unittest -v
 
 Semua test harus lulus sebelum Anda membuat pull request.
 
+Untuk uji manual lewat browser, ikuti skenario di [STUDI_KASUS.md](STUDI_KASUS.md)
+(contoh dari spesifikasi, kasus uji wajib, input yang harus ditolak, dan soal bertingkat).
+
 ## Berkontribusi
 
 ### Struktur project
@@ -77,6 +80,7 @@ kalkulus/               # Domain: logika SymPy (tanpa Flask)
   verifikasi.py         #   F'(x) vs f(x) di x = 0, 1, 2
 templates/index.html    # UI (Vue + Bootstrap + MathJax)
 test_kasus_uji.py       # unit test
+STUDI_KASUS.md          # skenario uji manual + jawaban yang diharapkan
 pyproject.toml          # metadata & dependensi (dikelola uv)
 ```
 

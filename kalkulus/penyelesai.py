@@ -4,12 +4,44 @@ kalkulus/penyelesai.py
 Lapisan domain: penyelesaian tiap jenis integral (dasar, substitusi, parsial).
 Setiap fungsi mengembalikan dict: integran, F, langkah, basis, n.
 'basis' = bentuk yang tidak boleh nol bila n negatif (dipakai cek singularitas).
+
+Templat substitusi dan parsial menerima pengali k opsional di depan integran
+(contoh: 6(2x+1)^2 -> k = 6). Jika k kosong, dianggap 1 dan hasilnya sama seperti sebelumnya.
 """
 
-from sympy import latex, Add
+from sympy import latex, Add, Integer
 
 from .konstanta import x, InputTidakDidukung, langkah
 from .validasi import ke_angka, ke_bilangan_bulat
+
+
+# ----------------------------------------------------------------------
+# Pengali k (opsional) di depan integran
+# ----------------------------------------------------------------------
+def baca_pengali(data):
+    """Baca pengali k. Kosong = 1. Nol ditolak karena integrannya menjadi 0."""
+    teks = data.get("k")
+    if teks is None or str(teks).strip() == "":
+        return Integer(1)
+    k = ke_angka(teks, "Pengali k")
+    if k == 0:
+        raise InputTidakDidukung("Pengali k tidak boleh 0 (integrannya menjadi 0).")
+    return k
+
+
+def langkah_keluarkan_k(k, integran, inti):
+    """Langkah awal: konstanta k dikeluarkan dari integral."""
+    return langkah(
+        "Keluarkan konstanta k",
+        r"\int " + latex(integran) + r"\,dx = " + latex(k) + r"\int " + latex(inti) + r"\,dx",
+        "Konstanta pengali boleh dikeluarkan dari integral, lalu dikalikan kembali di akhir.")
+
+
+def langkah_kalikan_k(k, F0, F):
+    """Langkah akhir: hasil tanpa k dikalikan kembali dengan k."""
+    return langkah(
+        "Kalikan kembali dengan k",
+        "F(x) = " + latex(k) + r"\cdot\left(" + latex(F0) + r"\right) = " + latex(F))
 
 
 def selesaikan_dasar(data):
@@ -50,6 +82,7 @@ def selesaikan_substitusi_linear(data, batas):
     a = ke_angka(data.get("a"), "Koefisien a")
     b = ke_angka(data.get("b"), "Konstanta b")
     n = ke_bilangan_bulat(data.get("n"), "Pangkat n")
+    k = baca_pengali(data)
 
     if a == 0:
         raise InputTidakDidukung("a tidak boleh 0 (bukan fungsi linear).")
@@ -60,22 +93,28 @@ def selesaikan_substitusi_linear(data, batas):
         )
 
     basis = a * x + b
-    integran = basis ** n
-    F = basis ** (n + 1) / (a * (n + 1))
+    inti = basis ** n                    # integran tanpa pengali k
+    integran = k * inti
+    F0 = basis ** (n + 1) / (a * (n + 1))
+    F = k * F0
+    nF = "F(x)" if k == 1 else "F_0(x)"
 
     daftar = [
         langkah("Pilih u dan hitung du",
                 "u = " + latex(basis) + r",\quad du = " + latex(a) + r"\,dx"
                 + r"\;\Rightarrow\; dx = \frac{du}{" + latex(a) + "}"),
         langkah("Ubah integral ke bentuk u",
-                r"\int " + latex(integran) + r"\,dx = \frac{1}{" + latex(a)
+                r"\int " + latex(inti) + r"\,dx = \frac{1}{" + latex(a)
                 + r"}\int u^{" + latex(n) + r"}\,du"),
         langkah("Integralkan terhadap u",
                 r"= \frac{1}{" + latex(a) + r"}\cdot\frac{u^{" + latex(n + 1) + "}}{"
                 + latex(n + 1) + "}"),
         langkah("Substitusi balik u = " + str(basis).replace("**", "^"),
-                "F(x) = " + latex(F)),
+                nF + " = " + latex(F0)),
     ]
+    if k != 1:
+        daftar.insert(0, langkah_keluarkan_k(k, integran, inti))
+        daftar.append(langkah_kalikan_k(k, F0, F))
     if batas:
         lo, hi = batas
         daftar.append(langkah(
@@ -91,6 +130,7 @@ def selesaikan_substitusi_kuadrat(data, batas):
     a = ke_angka(data.get("a"), "Koefisien a")
     b = ke_angka(data.get("b"), "Konstanta b")
     n = ke_bilangan_bulat(data.get("n"), "Pangkat n")
+    k = baca_pengali(data)
 
     if a == 0:
         raise InputTidakDidukung("a tidak boleh 0 (u menjadi konstanta, du = 0).")
@@ -101,21 +141,27 @@ def selesaikan_substitusi_kuadrat(data, batas):
         )
 
     basis = a * x ** 2 + b
-    integran = x * basis ** n
-    F = basis ** (n + 1) / (2 * a * (n + 1))
+    inti = x * basis ** n                # integran tanpa pengali k
+    integran = k * inti
+    F0 = basis ** (n + 1) / (2 * a * (n + 1))
+    F = k * F0
+    nF = "F(x)" if k == 1 else "F_0(x)"
 
     daftar = [
         langkah("Pilih u dan hitung du",
                 "u = " + latex(basis) + r",\quad du = " + latex(2 * a) + r"x\,dx"
                 + r"\;\Rightarrow\; x\,dx = \frac{du}{" + latex(2 * a) + "}"),
         langkah("Ubah integral ke bentuk u",
-                r"\int " + latex(integran) + r"\,dx = \frac{1}{" + latex(2 * a)
+                r"\int " + latex(inti) + r"\,dx = \frac{1}{" + latex(2 * a)
                 + r"}\int u^{" + latex(n) + r"}\,du"),
         langkah("Integralkan terhadap u",
                 r"= \frac{1}{" + latex(2 * a) + r"}\cdot\frac{u^{" + latex(n + 1) + "}}{"
                 + latex(n + 1) + "}"),
-        langkah("Substitusi balik", "F(x) = " + latex(F)),
+        langkah("Substitusi balik", nF + " = " + latex(F0)),
     ]
+    if k != 1:
+        daftar.insert(0, langkah_keluarkan_k(k, integran, inti))
+        daftar.append(langkah_kalikan_k(k, F0, F))
     if batas:
         lo, hi = batas
         daftar.append(langkah(
@@ -131,6 +177,7 @@ def selesaikan_parsial(data, batas):
     a = ke_angka(data.get("a"), "Koefisien a")
     b = ke_angka(data.get("b"), "Konstanta b")
     n = ke_bilangan_bulat(data.get("n"), "Pangkat n")
+    k = baca_pengali(data)
 
     if a == 0:
         raise InputTidakDidukung("a tidak boleh 0.")
@@ -141,10 +188,13 @@ def selesaikan_parsial(data, batas):
         )
 
     basis = a * x + b
-    integran = x * basis ** n
+    inti = x * basis ** n                # integran tanpa pengali k
+    integran = k * inti
     v = basis ** (n + 1) / (a * (n + 1))                    # v = integral dv
     integral_v = basis ** (n + 2) / (a ** 2 * (n + 1) * (n + 2))   # integral v dx
-    F = x * v - integral_v
+    F0 = x * v - integral_v
+    F = k * F0
+    nF = "F(x)" if k == 1 else "F_0(x)"
 
     daftar = [
         langkah("Pilih u dan dv",
@@ -153,10 +203,13 @@ def selesaikan_parsial(data, batas):
                 r"du = dx,\quad v = \int dv = " + latex(v)),
         langkah("Rumus parsial", r"\int u\,dv = uv - \int v\,du"),
         langkah("Hitung ∫ v du", r"\int v\,du = " + latex(integral_v)),
-        langkah("Susun hasil", r"F(x) = x\cdot\left(" + latex(v) + r"\right) - \left("
+        langkah("Susun hasil", nF + r" = x\cdot\left(" + latex(v) + r"\right) - \left("
                 + latex(integral_v) + r"\right)"),
-        langkah("Bentuk akhir", "F(x) = " + latex(F)),
+        langkah("Bentuk akhir", nF + " = " + latex(F0)),
     ]
+    if k != 1:
+        daftar.insert(0, langkah_keluarkan_k(k, integran, inti))
+        daftar.append(langkah_kalikan_k(k, F0, F))
     if batas:
         daftar.append(langkah(
             "Catatan integral tentu",

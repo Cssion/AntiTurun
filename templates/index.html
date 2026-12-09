@@ -94,6 +94,7 @@
     }
     .celah::placeholder { color: #9AAAD0; font-weight: 400; }
     .celah-lebar { width: 9.5rem; }
+    .celah-k { width: 3rem; background: #F4F5F8; border-bottom-style: dashed; }
     .celah-pangkat { width: 2.8rem; font-size: .95rem; transform: translateY(-1.15rem); }
     .celah:focus, .jenis:focus-visible, .tab:focus-visible, .btn:focus-visible, .chip:focus-visible {
       outline: 3px solid rgba(43, 89, 195, .45); outline-offset: 2px;
@@ -238,6 +239,8 @@
             <div v-else>
               <div class="persamaan">
                 <span class="integral-tanda">∫</span>
+                <input class="celah celah-k" v-model="form.k" placeholder="k"
+                       aria-label="Pengali k di depan integran (opsional)" inputmode="decimal" autocomplete="off">
                 <span v-if="form.jenis !== 'substitusi_linear'">x</span>
                 <span>(</span>
                 <input class="celah" v-model="form.a" placeholder="a" aria-label="Nilai a"
@@ -251,7 +254,7 @@
                        aria-label="Pangkat n" inputmode="numeric" autocomplete="off">
                 <span class="ms-1">dx</span>
               </div>
-              <div class="petunjuk mt-2">Isi a, b, dan n. a dan b boleh negatif atau pecahan (1/2); n harus bilangan bulat.</div>
+              <div class="petunjuk mt-2">Isi a, b, dan n. a dan b boleh negatif atau pecahan (1/2); n harus bilangan bulat. Kolom k (garis putus-putus) adalah pengali di depan, misalnya 6 pada 6(2x+1)²; kosongkan jika tidak ada.</div>
             </div>
 
             <div v-if="peringatan" class="peringatan mt-3">[[ peringatan ]]</div>
@@ -444,8 +447,13 @@
     const x2 = L ? 'x^{2}' : 'x²';
     const dalam = (f.jenis === 'substitusi_kuadrat' ? koefVar(f.a, x2, L) : koefVar(f.a, 'x', L)) + konstan(f.b, L);
     const n = String(f.n).trim() || 'n';
-    const kurung = L ? '(' + dalam + ')^{' + n + '}' : '(' + dalam + ')' + sup(n);
-    return (f.jenis === 'substitusi_linear' ? '' : 'x') + kurung;
+    const kurung = n === '1' ? '(' + dalam + ')'
+                 : (L ? '(' + dalam + ')^{' + n + '}' : '(' + dalam + ')' + sup(n));
+    const k = String(f.k || '').trim();
+    let awal = '';
+    if (k !== '' && k !== '1')
+      awal = k === '-1' ? '-' : (L ? tulisAngka(k, true) : (k.includes('/') ? '(' + k + ')' : k));
+    return awal + (f.jenis === 'substitusi_linear' ? '' : 'x') + kurung;
   }
   function ringkas(f, tentu) {
     const batas = tentu ? ' [' + f.batas_bawah + ', ' + f.batas_atas + ']' : '';
@@ -455,9 +463,9 @@
   /* ---------- Data tetap ---------- */
   const DEFAULT = {
     dasar:              { koefisien: '3,-2,0' },
-    substitusi_linear:  { a: '2', b: '3', n: '5' },
-    substitusi_kuadrat: { a: '1', b: '1', n: '3' },
-    parsial:            { a: '1', b: '1', n: '2' }
+    substitusi_linear:  { k: '', a: '2', b: '3', n: '5' },
+    substitusi_kuadrat: { k: '', a: '1', b: '1', n: '3' },
+    parsial:            { k: '', a: '1', b: '1', n: '2' }
   };
   const KUNCI_RIWAYAT = 'antiturun.riwayat';
 
@@ -467,7 +475,7 @@
 
     data() {
       return {
-        form: { jenis: 'dasar', koefisien: '3,-2,0', a: '2', b: '3', n: '5', batas_bawah: '0', batas_atas: '1' },
+        form: { jenis: 'dasar', koefisien: '3,-2,0', k: '', a: '2', b: '3', n: '5', batas_bawah: '0', batas_atas: '1' },
         tentu: false,
         hasil: null,
         error: '',
@@ -488,6 +496,7 @@
           { label: '∫ x(x²+1)³ dx',          jenis: 'substitusi_kuadrat', a: '1', b: '1', n: '3' },
           { label: '∫₀¹ x(x+1)² dx',         jenis: 'parsial', a: '1', b: '1', n: '2', tentu: true, batas_bawah: '0', batas_atas: '1' },
           { label: '∫₂⁰ x dx (batas terbalik)', jenis: 'dasar', koefisien: '1,0', tentu: true, batas_bawah: '2', batas_atas: '0' },
+          { label: '∫ 6(2x+1)² dx (pakai pengali k)', jenis: 'substitusi_linear', k: '6', a: '2', b: '1', n: '2' },
           { label: '(2x+3)⁻¹ — contoh yang ditolak', jenis: 'substitusi_linear', a: '2', b: '3', n: '-1' }
         ]
       };
@@ -504,6 +513,7 @@
         const f = this.form, n = String(f.n).trim();
         if (f.jenis !== 'dasar') {
           if (String(f.a).trim() === '0') return 'Nilai a tidak boleh 0.';
+          if (String(f.k || '').trim() === '0') return 'Pengali k tidak boleh 0.';
           if (f.jenis === 'parsial' && (n === '-1' || n === '-2'))
             return 'Pangkat n = −1 atau −2 menghasilkan logaritma, belum didukung untuk integral parsial.';
           if (f.jenis !== 'parsial' && n === '-1')
@@ -544,13 +554,13 @@
 
       pakaiContoh(c) {
         const { label, tentu, ...isi } = c;
-        this.form = Object.assign({ koefisien: '', a: '', b: '', n: '', batas_bawah: '0', batas_atas: '1' }, isi);
+        this.form = Object.assign({ koefisien: '', k: '', a: '', b: '', n: '', batas_bawah: '0', batas_atas: '1' }, isi);
         this.tentu = !!tentu;
         this.hitung();
       },
 
       buka(r) {
-        this.form = Object.assign({}, r.form);
+        this.form = Object.assign({ k: '' }, r.form);
         this.tentu = r.tentu;
         this.hitung();
       },
